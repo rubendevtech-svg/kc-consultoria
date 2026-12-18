@@ -83,77 +83,64 @@
     addEventListener("hashchange", abreHash); abreHash();
   }
 
-  /* Sobre nós: três frentes em abas; troca sozinha enquanto ninguém mexe, para no clique, no mouse e no foco */
+  /* Sobre nós: no computador a seção fica parada na tela e as três frentes trocam conforme a rolagem */
   document.querySelectorAll("[data-frentes]").forEach((fr) => {
-    const abas = [...fr.querySelectorAll(".frente-aba")], pains = [...fr.querySelectorAll(".frente-painel")];
-    const TEMPO = 9000; let atual = 0, t0 = performance.now(), parado = !movimento, pausa = false, visivel = false;
-    const vai = (i, foco) => {
-      atual = (i + abas.length) % abas.length;
-      abas.forEach((a, k) => { a.setAttribute("aria-selected", k === atual); a.tabIndex = k === atual ? 0 : -1; a.style.setProperty("--p", 0); });
-      pains.forEach((p, k) => p.classList.toggle("ativo", k === atual));
-      if (foco) abas[atual].focus();
-      t0 = performance.now();
+    const passos = [...fr.querySelectorAll(".frente-passo")], pains = [...fr.querySelectorAll(".frente-painel")];
+    const n = pains.length; let atual = -1, fixa = false;
+    const cabe = () => movimento && innerWidth > 960 && innerHeight >= 660;
+    const marca = (i) => {
+      if (i === atual) return; atual = i;
+      pains.forEach((p, k) => p.classList.toggle("ativo", k === i));
+      passos.forEach((b, k) => k === i ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current"));
     };
-    abas.forEach((a, k) => {
-      a.addEventListener("click", () => { parado = true; vai(k); abas[k].style.setProperty("--p", 1); });
-      a.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "ArrowRight") { e.preventDefault(); parado = true; vai(atual + 1, true); } if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); parado = true; vai(atual - 1, true); } });
-    });
-    fr.addEventListener("mouseenter", () => { pausa = true; }); fr.addEventListener("mouseleave", () => { pausa = false; t0 = performance.now() - TEMPO * (parseFloat(abas[atual].style.getPropertyValue("--p")) || 0); });
-    fr.addEventListener("focusin", () => { pausa = true; }); fr.addEventListener("focusout", () => { pausa = false; });
-    if ("IntersectionObserver" in window) new IntersectionObserver((es) => es.forEach((e) => { visivel = e.isIntersecting; if (visivel) t0 = performance.now() - TEMPO * (parseFloat(abas[atual].style.getPropertyValue("--p")) || 0); }), { threshold: .35 }).observe(fr);
-    const quadro = (t) => {
-      if (!parado && !pausa && visivel && getComputedStyle(fr.querySelector(".frentes-lista")).display !== "none") {
-        const p = Math.min(1, (t - t0) / TEMPO); abas[atual].style.setProperty("--p", p);
-        if (p >= 1) vai(atual + 1);
-      }
-      requestAnimationFrame(quadro);
+    const progresso = () => {
+      if (!fixa) return;
+      const r = fr.getBoundingClientRect(), palco = fr.querySelector(".frentes-palco").offsetHeight;
+      const p = Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - palco)));
+      passos.forEach((b, k) => b.style.setProperty("--p", Math.min(1, Math.max(0, p * n - k))));
+      marca(Math.min(n - 1, Math.floor(p * n)));
     };
-    vai(0); requestAnimationFrame(quadro);
+    const arruma = () => {
+      fixa = cabe(); fr.classList.toggle("frentes--fixa", fixa);
+      if (!fixa) { pains.forEach((p) => p.classList.add("ativo")); atual = -1; } else { atual = -1; progresso(); }
+    };
+    passos.forEach((b, k) => b.addEventListener("click", () => {
+      const topo = fr.getBoundingClientRect().top + scrollY, palco = fr.querySelector(".frentes-palco").offsetHeight;
+      scrollTo({ top: topo + (fr.offsetHeight - palco) * ((k + .5) / n), behavior: "smooth" });
+    }));
+    addEventListener("scroll", progresso, { passive: true }); addEventListener("resize", arruma); arruma();
   });
 
-  /* Depoimentos: setas e "Ler completo" só quando o texto foi cortado */
+  /* Depoimentos: "Ler completo" só quando o texto foi cortado; com movimento, viram uma esteira contínua */
   document.querySelectorAll(".depoimentos").forEach((sec) => {
-    const faixa = sec.querySelector(".depo-faixa"), ant = sec.querySelector(".depo-ant"), prox = sec.querySelector(".depo-prox");
-    const passo = () => (faixa.querySelector(".depo")?.getBoundingClientRect().width || 300) + 22;
-    const fim = () => faixa.scrollLeft + faixa.clientWidth >= faixa.scrollWidth - 4;
-    ant?.addEventListener("click", () => faixa.scrollLeft < 4 ? faixa.scrollTo({ left: faixa.scrollWidth, behavior: "smooth" }) : faixa.scrollBy({ left: -passo(), behavior: "smooth" }));
-    prox?.addEventListener("click", () => fim() ? faixa.scrollTo({ left: 0, behavior: "smooth" }) : faixa.scrollBy({ left: passo(), behavior: "smooth" }));
+    const est = sec.querySelector(".depo-esteira"), faixa = sec.querySelector(".depo-faixa");
+    if (movimento && est && faixa) {
+      const orig = [...faixa.children];
+      orig.forEach((li) => { const c = li.cloneNode(true); c.setAttribute("aria-hidden", "true"); c.querySelectorAll("button,a").forEach((b) => (b.tabIndex = -1)); faixa.appendChild(c); });
+      faixa.removeAttribute("tabindex"); est.classList.add("anda");
+      est.style.setProperty("--dur", orig.length * 7 + "s");
+      let solta;
+      est.addEventListener("touchstart", () => { est.classList.add("parada"); clearTimeout(solta); solta = setTimeout(() => est.classList.remove("parada"), 5000); }, { passive: true });
+    }
     const confere = () => sec.querySelectorAll(".depo").forEach((d) => {
       const p = d.querySelector("blockquote p"), b = d.querySelector(".ler");
       if (!d.classList.contains("inteiro")) b.hidden = p.scrollHeight <= p.clientHeight + 2;
     });
-    sec.querySelectorAll(".ler").forEach((b) => b.addEventListener("click", () => {
+    sec.addEventListener("click", (e) => {
+      const b = e.target.closest(".ler"); if (!b) return;
       const d = b.closest(".depo"), a = d.classList.toggle("inteiro");
       b.textContent = a ? b.dataset.menos : b.dataset.mais; b.setAttribute("aria-expanded", a);
-    }));
+      est?.classList.toggle("parada", !!sec.querySelector(".depo.inteiro"));
+    });
     confere(); addEventListener("resize", confere); document.fonts?.ready.then(confere);
+  });
 
-    const cards = [...faixa.querySelectorAll(".depo")], pontos = sec.querySelector(".depo-pontos");
-    const porTela = () => Math.max(1, Math.round(faixa.clientWidth / passo()));
-    const paradas = () => Math.max(1, cards.length - porTela() + 1);
-    let botoes = [];
-    const montaPontos = () => {
-      if (!pontos) return; pontos.innerHTML = "";
-      botoes = Array.from({ length: paradas() }, (_, i) => { const b = document.createElement("button"); b.type = "button"; b.tabIndex = -1; b.addEventListener("click", () => { faixa.scrollTo({ left: i * passo(), behavior: "smooth" }); t0 = performance.now(); }); pontos.appendChild(b); return b; });
-      marca();
-    };
-    const indice = () => Math.min(paradas() - 1, Math.round(faixa.scrollLeft / passo()));
-    const marca = () => botoes.forEach((b, i) => { b.setAttribute("aria-current", i === indice()); if (i !== indice()) b.style.setProperty("--p", 0); });
-    faixa.addEventListener("scroll", marca, { passive: true }); addEventListener("resize", montaPontos); montaPontos();
-    const TEMPO = 6000; let t0 = performance.now(), pausa = false, visivel = false;
-    ["mouseenter", "focusin", "touchstart"].forEach((ev) => sec.addEventListener(ev, () => { pausa = true; }, { passive: true }));
-    ["mouseleave", "focusout"].forEach((ev) => sec.addEventListener(ev, () => { pausa = false; t0 = performance.now(); }));
-    sec.addEventListener("touchend", () => setTimeout(() => { pausa = false; t0 = performance.now(); }, 4000), { passive: true });
-    [ant, prox].forEach((b) => b?.addEventListener("click", () => { t0 = performance.now(); }));
-    if ("IntersectionObserver" in window) new IntersectionObserver((es) => es.forEach((e) => { visivel = e.isIntersecting; t0 = performance.now(); }), { threshold: .3 }).observe(faixa);
-    const anda = (t) => {
-      if (movimento && !pausa && visivel && !sec.querySelector(".depo.inteiro")) {
-        const p = Math.min(1, (t - t0) / TEMPO); botoes[indice()]?.style.setProperty("--p", p);
-        if (p >= 1) { const i = indice() + 1; faixa.scrollTo({ left: i >= paradas() ? 0 : i * passo(), behavior: "smooth" }); t0 = t; }
-      }
-      requestAnimationFrame(anda);
-    };
-    requestAnimationFrame(anda);
+  /* Títulos das seções entram palavra por palavra */
+  if (movimento) document.querySelectorAll(".revelar .titulo, .revelar.titulo").forEach((t) => {
+    if (t.children.length) return;
+    const palavras = t.textContent.trim().split(/\s+/);
+    t.setAttribute("aria-label", t.textContent.trim());
+    t.innerHTML = palavras.map((w, k) => `<span class="palavra" aria-hidden="true"><span style="--w:${k}">${w}</span></span>`).join(" ");
   });
 
   /* Entradas ao rolar */
