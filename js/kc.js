@@ -41,13 +41,19 @@
     let iniciado = false;
     const TEMPO = 7500; let atual = 0, inicio = performance.now(), pausado = false, decorrido = 0;
     const video = ab.querySelector("video");
+    /* o vídeo da abertura toca uma vez só por visita; quando acaba, a abertura passa ao próximo slide */
+    let tocou = false, falhou = !video;
+    const daFita = () => atual === 0 && !tocou && !falhou;
     const vai = (i, foco) => {
       if (iniciado) ab.classList.add("trocou");
       atual = (i + slides.length) % slides.length;
       slides.forEach((s, k) => { s.classList.toggle("ativo", k === atual); s.setAttribute("aria-hidden", k !== atual); s.inert = k !== atual; });
       abas.forEach((a, k) => { a.setAttribute("aria-selected", k === atual); a.tabIndex = k === atual ? 0 : -1; a.style.setProperty("--p", "0%"); });
       if (foco) abas[atual].focus();
-      if (video) { if (atual === 0) { if (iniciado) video.currentTime = 0; video.play().catch(() => {}); } else video.pause(); } /* volta ao primeiro slide = vídeo recomeça do início */
+      if (video) {
+        if (daFita()) { video.currentTime = 0; video.play().catch(() => { falhou = true; }); }
+        else { video.pause(); if (atual === 0 && tocou) video.currentTime = Math.min(6.5, video.duration || 6.5); } /* já tocou: fica parado na cena */
+      }
       inicio = performance.now(); decorrido = 0;
     };
     abas.forEach((a, k) => {
@@ -66,10 +72,19 @@
     let x0 = null;
     ab.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
     ab.addEventListener("touchend", (e) => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) vai(atual + (dx < 0 ? 1 : -1)); x0 = null; });
+    if (video) {
+      video.loop = false;
+      video.addEventListener("ended", () => { tocou = true; if (atual === 0) vai(1); });
+      video.addEventListener("error", () => { falhou = true; });
+    }
     vai(0); iniciado = true;
     if (movimento) {
       const passo = (t) => {
-        if (!pausado && !document.hidden) {
+        if (daFita()) { /* o vídeo segue mesmo com o mouse em cima: toca uma vez e passa */
+          if (video.paused && !video.ended && !document.hidden) video.play().catch(() => { falhou = true; });
+          abas[0].style.setProperty("--p", (video.duration ? Math.min(100, video.currentTime / video.duration * 100) : 0) + "%");
+          inicio = t;
+        } else if (!pausado && !document.hidden) {
           decorrido = t - inicio;
           abas[atual].style.setProperty("--p", Math.min(100, decorrido / TEMPO * 100) + "%");
           if (decorrido >= TEMPO) vai(atual + 1);
