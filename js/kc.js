@@ -83,33 +83,41 @@
     addEventListener("hashchange", abreHash); abreHash();
   }
 
-  /* Faixa de logos (abaixo de 1280 px): anda sozinha e aceita arrasto com impulso */
-  document.querySelectorAll(".esteira").forEach((est) => {
-    const ul = est.querySelector("ul"); ul.innerHTML += ul.innerHTML;
-    ul.querySelectorAll("li").forEach((li, i) => { if (i >= ul.children.length / 2) li.setAttribute("aria-hidden", "true"); });
-    let x = 0, v = 0, pegando = false, ultX = 0, ultT = 0; const vel = movimento ? 0.45 : 0;
-    const meio = () => ul.scrollWidth / 2;
-    const quadro = () => {
-      if (!pegando) { v *= 0.94; x -= vel + v; }
-      const m = meio(); if (m > 0) { if (x <= -m) x += m; if (x > 0) x -= m; }
-      ul.style.transform = `translate3d(${x}px,0,0)`;
-      if (est.offsetParent !== null || pegando) requestAnimationFrame(quadro); else setTimeout(() => requestAnimationFrame(quadro), 400);
+  /* Sobre nós: três frentes em abas; troca sozinha enquanto ninguém mexe, para no clique, no mouse e no foco */
+  document.querySelectorAll("[data-frentes]").forEach((fr) => {
+    const abas = [...fr.querySelectorAll(".frente-aba")], pains = [...fr.querySelectorAll(".frente-painel")];
+    const TEMPO = 9000; let atual = 0, t0 = performance.now(), parado = !movimento, pausa = false, visivel = false;
+    const vai = (i, foco) => {
+      atual = (i + abas.length) % abas.length;
+      abas.forEach((a, k) => { a.setAttribute("aria-selected", k === atual); a.tabIndex = k === atual ? 0 : -1; a.style.setProperty("--p", 0); });
+      pains.forEach((p, k) => p.classList.toggle("ativo", k === atual));
+      if (foco) abas[atual].focus();
+      t0 = performance.now();
     };
-    est.addEventListener("pointerdown", (e) => { pegando = true; est.classList.add("pegando"); est.setPointerCapture(e.pointerId); ultX = e.clientX; ultT = performance.now(); v = 0; });
-    est.addEventListener("pointermove", (e) => { if (!pegando) return; const dx = e.clientX - ultX, t = performance.now(); x += dx; v = -dx / Math.max(1, t - ultT) * 16; ultX = e.clientX; ultT = t; });
-    const solta = () => { pegando = false; est.classList.remove("pegando"); };
-    est.addEventListener("pointerup", solta); est.addEventListener("pointercancel", solta);
-    requestAnimationFrame(quadro);
+    abas.forEach((a, k) => {
+      a.addEventListener("click", () => { parado = true; vai(k); abas[k].style.setProperty("--p", 1); });
+      a.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "ArrowRight") { e.preventDefault(); parado = true; vai(atual + 1, true); } if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); parado = true; vai(atual - 1, true); } });
+    });
+    fr.addEventListener("mouseenter", () => { pausa = true; }); fr.addEventListener("mouseleave", () => { pausa = false; t0 = performance.now() - TEMPO * (parseFloat(abas[atual].style.getPropertyValue("--p")) || 0); });
+    fr.addEventListener("focusin", () => { pausa = true; }); fr.addEventListener("focusout", () => { pausa = false; });
+    if ("IntersectionObserver" in window) new IntersectionObserver((es) => es.forEach((e) => { visivel = e.isIntersecting; if (visivel) t0 = performance.now() - TEMPO * (parseFloat(abas[atual].style.getPropertyValue("--p")) || 0); }), { threshold: .35 }).observe(fr);
+    const quadro = (t) => {
+      if (!parado && !pausa && visivel && getComputedStyle(fr.querySelector(".frentes-lista")).display !== "none") {
+        const p = Math.min(1, (t - t0) / TEMPO); abas[atual].style.setProperty("--p", p);
+        if (p >= 1) vai(atual + 1);
+      }
+      requestAnimationFrame(quadro);
+    };
+    vai(0); requestAnimationFrame(quadro);
   });
 
   /* Depoimentos: setas e "Ler completo" só quando o texto foi cortado */
   document.querySelectorAll(".depoimentos").forEach((sec) => {
     const faixa = sec.querySelector(".depo-faixa"), ant = sec.querySelector(".depo-ant"), prox = sec.querySelector(".depo-prox");
     const passo = () => (faixa.querySelector(".depo")?.getBoundingClientRect().width || 300) + 22;
-    ant?.addEventListener("click", () => faixa.scrollBy({ left: -passo(), behavior: "smooth" }));
-    prox?.addEventListener("click", () => faixa.scrollBy({ left: passo(), behavior: "smooth" }));
-    const estado = () => { if (!ant) return; ant.disabled = faixa.scrollLeft < 4; prox.disabled = faixa.scrollLeft + faixa.clientWidth >= faixa.scrollWidth - 4; };
-    faixa.addEventListener("scroll", estado, { passive: true }); addEventListener("resize", estado); estado();
+    const fim = () => faixa.scrollLeft + faixa.clientWidth >= faixa.scrollWidth - 4;
+    ant?.addEventListener("click", () => faixa.scrollLeft < 4 ? faixa.scrollTo({ left: faixa.scrollWidth, behavior: "smooth" }) : faixa.scrollBy({ left: -passo(), behavior: "smooth" }));
+    prox?.addEventListener("click", () => fim() ? faixa.scrollTo({ left: 0, behavior: "smooth" }) : faixa.scrollBy({ left: passo(), behavior: "smooth" }));
     const confere = () => sec.querySelectorAll(".depo").forEach((d) => {
       const p = d.querySelector("blockquote p"), b = d.querySelector(".ler");
       if (!d.classList.contains("inteiro")) b.hidden = p.scrollHeight <= p.clientHeight + 2;
@@ -119,6 +127,33 @@
       b.textContent = a ? b.dataset.menos : b.dataset.mais; b.setAttribute("aria-expanded", a);
     }));
     confere(); addEventListener("resize", confere); document.fonts?.ready.then(confere);
+
+    const cards = [...faixa.querySelectorAll(".depo")], pontos = sec.querySelector(".depo-pontos");
+    const porTela = () => Math.max(1, Math.round(faixa.clientWidth / passo()));
+    const paradas = () => Math.max(1, cards.length - porTela() + 1);
+    let botoes = [];
+    const montaPontos = () => {
+      if (!pontos) return; pontos.innerHTML = "";
+      botoes = Array.from({ length: paradas() }, (_, i) => { const b = document.createElement("button"); b.type = "button"; b.tabIndex = -1; b.addEventListener("click", () => { faixa.scrollTo({ left: i * passo(), behavior: "smooth" }); t0 = performance.now(); }); pontos.appendChild(b); return b; });
+      marca();
+    };
+    const indice = () => Math.min(paradas() - 1, Math.round(faixa.scrollLeft / passo()));
+    const marca = () => botoes.forEach((b, i) => { b.setAttribute("aria-current", i === indice()); if (i !== indice()) b.style.setProperty("--p", 0); });
+    faixa.addEventListener("scroll", marca, { passive: true }); addEventListener("resize", montaPontos); montaPontos();
+    const TEMPO = 6000; let t0 = performance.now(), pausa = false, visivel = false;
+    ["mouseenter", "focusin", "touchstart"].forEach((ev) => sec.addEventListener(ev, () => { pausa = true; }, { passive: true }));
+    ["mouseleave", "focusout"].forEach((ev) => sec.addEventListener(ev, () => { pausa = false; t0 = performance.now(); }));
+    sec.addEventListener("touchend", () => setTimeout(() => { pausa = false; t0 = performance.now(); }, 4000), { passive: true });
+    [ant, prox].forEach((b) => b?.addEventListener("click", () => { t0 = performance.now(); }));
+    if ("IntersectionObserver" in window) new IntersectionObserver((es) => es.forEach((e) => { visivel = e.isIntersecting; t0 = performance.now(); }), { threshold: .3 }).observe(faixa);
+    const anda = (t) => {
+      if (movimento && !pausa && visivel && !sec.querySelector(".depo.inteiro")) {
+        const p = Math.min(1, (t - t0) / TEMPO); botoes[indice()]?.style.setProperty("--p", p);
+        if (p >= 1) { const i = indice() + 1; faixa.scrollTo({ left: i >= paradas() ? 0 : i * passo(), behavior: "smooth" }); t0 = t; }
+      }
+      requestAnimationFrame(anda);
+    };
+    requestAnimationFrame(anda);
   });
 
   /* Entradas ao rolar */
