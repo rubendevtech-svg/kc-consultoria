@@ -98,32 +98,65 @@
     addEventListener("hashchange", abreHash); abreHash();
   }
 
-  /* Sobre nós: no computador a seção fica parada na tela e as três frentes trocam conforme a rolagem */
+  /* Sobre nós: a seção fica parada na tela e as três etapas passam conforme a rolagem.
+     No computador cada etapa cabe inteira; no celular o texto da etapa sobe com a rolagem e, quando acaba, entra a próxima. */
   document.querySelectorAll("[data-frentes]").forEach((fr) => {
     const passos = [...fr.querySelectorAll(".frente-passo")], pains = [...fr.querySelectorAll(".frente-painel")];
-    const n = pains.length; let atual = -1, fixa = false;
-    const cabe = () => movimento && innerWidth > 960 && innerHeight >= 660;
+    const palcoEl = fr.querySelector(".frentes-palco");
+    const n = pains.length; let atual = -1, modo = "", seg = [], larg = 0;
+    const qual = () => !movimento ? "" : innerWidth > 960 ? (innerHeight >= 660 ? "fixa" : "") : "rola";
     const marca = (i) => {
       if (i === atual) return; atual = i;
       pains.forEach((p, k) => p.classList.toggle("ativo", k === i));
       passos.forEach((b, k) => k === i ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current"));
     };
+    const mede = () => { /* celular: quanto cada texto passa da janela e quanto rolar em cada etapa */
+      const palco = palcoEl.offsetHeight; let ini = 0;
+      seg = pains.map((p) => {
+        const jan = p.querySelector(".frente-janela"), tx = p.querySelector(".frente-texto");
+        const sobra = Math.max(0, tx.scrollHeight - jan.clientHeight);
+        const tam = palco * .55 + sobra * 1.35, s = { ini, tam, sobra, tx };
+        ini += tam; return s;
+      });
+      fr.style.height = palco + ini + "px";
+    };
     const progresso = () => {
-      if (!fixa) return;
-      const r = fr.getBoundingClientRect(), palco = fr.querySelector(".frentes-palco").offsetHeight;
-      const p = Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - palco)));
-      passos.forEach((b, k) => b.style.setProperty("--p", Math.min(1, Math.max(0, p * n - k))));
-      marca(Math.min(n - 1, Math.floor(p * n)));
+      if (!modo) return;
+      const r = fr.getBoundingClientRect(), palco = palcoEl.offsetHeight;
+      if (modo === "fixa") {
+        const p = Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - palco)));
+        passos.forEach((b, k) => b.style.setProperty("--p", Math.min(1, Math.max(0, p * n - k))));
+        marca(Math.min(n - 1, Math.floor(p * n)));
+        return;
+      }
+      const total = seg[n - 1].ini + seg[n - 1].tam, s = Math.min(total - .5, Math.max(0, -r.top));
+      const k = Math.max(0, seg.findIndex((g) => s < g.ini + g.tam));
+      seg.forEach((g, j) => {
+        const local = j < k ? 1 : j > k ? 0 : (s - g.ini) / g.tam;
+        passos[j].style.setProperty("--p", local);
+        g.tx.style.setProperty("--rola", -g.sobra * Math.min(1, Math.max(0, (local - .12) / .8)) + "px");
+      });
+      marca(k);
     };
     const arruma = () => {
-      fixa = cabe(); fr.classList.toggle("frentes--fixa", fixa);
-      if (!fixa) { pains.forEach((p) => p.classList.add("ativo")); atual = -1; } else { atual = -1; progresso(); }
+      modo = qual(); larg = innerWidth;
+      fr.classList.toggle("frentes--fixa", !!modo); fr.classList.toggle("frentes--rola", modo === "rola");
+      fr.style.height = ""; pains.forEach((p) => p.querySelector(".frente-texto").style.removeProperty("--rola"));
+      atual = -1;
+      if (!modo) { pains.forEach((p) => p.classList.add("ativo")); return; }
+      if (modo === "rola") mede();
+      progresso();
     };
     passos.forEach((b, k) => b.addEventListener("click", () => {
-      const topo = fr.getBoundingClientRect().top + scrollY, palco = fr.querySelector(".frentes-palco").offsetHeight;
-      scrollTo({ top: topo + (fr.offsetHeight - palco) * ((k + .5) / n), behavior: "smooth" });
+      const topo = fr.getBoundingClientRect().top + scrollY, palco = palcoEl.offsetHeight;
+      const alvo = modo === "rola" ? seg[k].ini + 2 : (fr.offsetHeight - palco) * ((k + .5) / n);
+      scrollTo({ top: topo + alvo, behavior: "smooth" });
     }));
-    addEventListener("scroll", progresso, { passive: true }); addEventListener("resize", arruma); arruma();
+    /* no celular a barra do navegador muda a altura ao rolar: só refaz a medida quando a largura muda */
+    addEventListener("scroll", progresso, { passive: true });
+    addEventListener("resize", () => { if (innerWidth !== larg || modo === "fixa" || qual() !== modo) arruma(); });
+    arruma();
+    if (document.fonts) document.fonts.ready.then(() => { if (modo === "rola") { mede(); progresso(); } });
   });
 
   /* Depoimentos: "Ler completo" só quando o texto foi cortado; com movimento, viram uma esteira contínua */
