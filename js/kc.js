@@ -47,7 +47,7 @@
       slides.forEach((s, k) => { s.classList.toggle("ativo", k === atual); s.setAttribute("aria-hidden", k !== atual); s.inert = k !== atual; });
       abas.forEach((a, k) => { a.setAttribute("aria-selected", k === atual); a.tabIndex = k === atual ? 0 : -1; a.style.setProperty("--p", "0%"); });
       if (foco) abas[atual].focus();
-      if (video) { if (atual === 0) { video.play().catch(() => {}); } }
+      if (video) { if (atual === 0) { if (iniciado) video.currentTime = 0; video.play().catch(() => {}); } else video.pause(); } /* volta ao primeiro slide = vídeo recomeça do início */
       inicio = performance.now(); decorrido = 0;
     };
     abas.forEach((a, k) => {
