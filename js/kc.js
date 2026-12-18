@@ -98,65 +98,53 @@
     addEventListener("hashchange", abreHash); abreHash();
   }
 
-  /* Sobre nós: a seção fica parada na tela e as três etapas passam conforme a rolagem.
-     No computador cada etapa cabe inteira; no celular o texto da etapa sobe com a rolagem e, quando acaba, entra a próxima. */
+  /* Sobre nós: no computador a seção fica parada na tela e as três etapas trocam conforme a rolagem.
+     No celular o texto rola normal e as etapas ficam presas no topo, marcando onde a pessoa está. */
   document.querySelectorAll("[data-frentes]").forEach((fr) => {
     const passos = [...fr.querySelectorAll(".frente-passo")], pains = [...fr.querySelectorAll(".frente-painel")];
-    const palcoEl = fr.querySelector(".frentes-palco");
-    const n = pains.length; let atual = -1, modo = "", seg = [], larg = 0;
-    const qual = () => !movimento ? "" : innerWidth > 960 ? (innerHeight >= 660 ? "fixa" : "") : "rola";
+    const palcoEl = fr.querySelector(".frentes-palco"), topoEl = fr.querySelector(".frentes-topo");
+    const n = pains.length; let atual = -1, modo = "";
+    const qual = () => !movimento ? "" : innerWidth > 960 ? (innerHeight >= 660 ? "fixa" : "") : "guia";
     const marca = (i) => {
       if (i === atual) return; atual = i;
-      pains.forEach((p, k) => p.classList.toggle("ativo", k === i));
+      if (modo === "fixa") pains.forEach((p, k) => p.classList.toggle("ativo", k === i));
       passos.forEach((b, k) => k === i ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current"));
-    };
-    const mede = () => { /* celular: quanto cada texto passa da janela e quanto rolar em cada etapa */
-      const palco = palcoEl.offsetHeight; let ini = 0;
-      seg = pains.map((p) => {
-        const jan = p.querySelector(".frente-janela"), tx = p.querySelector(".frente-texto");
-        const sobra = Math.max(0, tx.scrollHeight - jan.clientHeight);
-        const tam = palco * .55 + sobra * 1.35, s = { ini, tam, sobra, tx };
-        ini += tam; return s;
-      });
-      fr.style.height = palco + ini + "px";
     };
     const progresso = () => {
       if (!modo) return;
-      const r = fr.getBoundingClientRect(), palco = palcoEl.offsetHeight;
       if (modo === "fixa") {
+        const r = fr.getBoundingClientRect(), palco = palcoEl.offsetHeight;
         const p = Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - palco)));
         passos.forEach((b, k) => b.style.setProperty("--p", Math.min(1, Math.max(0, p * n - k))));
         marca(Math.min(n - 1, Math.floor(p * n)));
         return;
       }
-      const total = seg[n - 1].ini + seg[n - 1].tam, s = Math.min(total - .5, Math.max(0, -r.top));
-      const k = Math.max(0, seg.findIndex((g) => s < g.ini + g.tam));
-      seg.forEach((g, j) => {
-        const local = j < k ? 1 : j > k ? 0 : (s - g.ini) / g.tam;
+      /* guia: a linha de leitura fica logo abaixo das etapas presas no topo */
+      const linha = Math.max(topoEl.getBoundingClientRect().bottom + 40, innerHeight * .45); /* a etapa muda quando a próxima já ocupa a metade de cima da tela */
+      let k = 0;
+      pains.forEach((p, j) => {
+        const r = p.getBoundingClientRect();
+        const local = Math.min(1, Math.max(0, (linha - r.top) / Math.max(1, r.height)));
         passos[j].style.setProperty("--p", local);
-        g.tx.style.setProperty("--rola", -g.sobra * Math.min(1, Math.max(0, (local - .12) / .8)) + "px");
+        if (r.top <= linha) k = j;
       });
       marca(k);
     };
     const arruma = () => {
-      modo = qual(); larg = innerWidth;
-      fr.classList.toggle("frentes--fixa", !!modo); fr.classList.toggle("frentes--rola", modo === "rola");
-      fr.style.height = ""; pains.forEach((p) => p.querySelector(".frente-texto").style.removeProperty("--rola"));
-      atual = -1;
-      if (!modo) { pains.forEach((p) => p.classList.add("ativo")); return; }
-      if (modo === "rola") mede();
+      modo = qual(); atual = -1;
+      fr.classList.toggle("frentes--fixa", modo === "fixa"); fr.classList.toggle("frentes--guia", modo === "guia");
+      if (modo !== "fixa") pains.forEach((p) => p.classList.add("ativo"));
       progresso();
     };
     passos.forEach((b, k) => b.addEventListener("click", () => {
+      if (modo === "guia") { pains[k].scrollIntoView({ behavior: "smooth", block: "start" }); return; }
       const topo = fr.getBoundingClientRect().top + scrollY, palco = palcoEl.offsetHeight;
-      const alvo = modo === "rola" ? seg[k].ini + 2 : (fr.offsetHeight - palco) * ((k + .5) / n);
-      scrollTo({ top: topo + alvo, behavior: "smooth" });
+      scrollTo({ top: topo + (fr.offsetHeight - palco) * ((k + .5) / n), behavior: "smooth" });
     }));
-    /* no celular a barra do navegador muda a altura ao rolar: só refaz a medida quando a largura muda */
     addEventListener("scroll", progresso, { passive: true });
-    addEventListener("resize", () => { if (innerWidth !== larg || modo === "fixa" || qual() !== modo) arruma(); });
+    let larg = innerWidth;
+    addEventListener("resize", () => { if (innerWidth !== larg || qual() !== modo || modo === "fixa") { larg = innerWidth; arruma(); } });
     arruma();
-    if (document.fonts) document.fonts.ready.then(() => { if (modo === "rola") { mede(); progresso(); } });
   });
 
   /* Depoimentos: "Ler completo" só quando o texto foi cortado; com movimento, viram uma esteira contínua */
