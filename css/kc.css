@@ -305,11 +305,15 @@ p { margin: 0 0 1em; text-wrap: pretty; }
 .depo figcaption img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; flex: none; }
 .depo figcaption b { display: block; font-size: 15px; color: var(--tinta); }
 .depo figcaption span { display: block; font-size: 13px; line-height: 1.35; color: var(--tinta-3); }
-/* com movimento: os depoimentos passam sozinhos como uma esteira; param com o mouse, o foco ou um toque */
-.depo-esteira.anda { width: 100%; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); }
-.depo-esteira.anda .depo-faixa { padding-right: 22px; animation: esteira var(--dur, 70s) linear infinite; }
-.depo-esteira.anda:hover .depo-faixa, .depo-esteira.anda:focus-within .depo-faixa, .depo-esteira.parada .depo-faixa { animation-play-state: paused; }
-@keyframes esteira { to { transform: translateX(-50%); } }
+/* com movimento: os depoimentos passam sozinhos; dá para arrastar com o dedo ou o mouse e passar com as setas */
+.depo-esteira.anda { width: 100%; overflow: hidden; touch-action: pan-y; cursor: grab; -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); }
+.depo-esteira.anda .depo-faixa { padding-right: 22px; will-change: transform; }
+.depo-esteira.arrastando { cursor: grabbing; -webkit-user-select: none; user-select: none; }
+.depo-esteira.arrastando .depo { transition: none; }
+.depo-controles { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.depo-seta { width: 46px; height: 46px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid var(--cinza-linha); background: #fff; color: var(--azul); cursor: pointer; transition: background .25s, color .25s, border-color .25s; }
+.depo-seta:hover { background: var(--azul); border-color: var(--azul); color: #fff; }
+.depo-seta:focus-visible { outline: 2px solid var(--azul); outline-offset: 3px; }
 
 /* ——— Quem conduz ——— */
 .socios { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(28px, 4vw, 56px); }

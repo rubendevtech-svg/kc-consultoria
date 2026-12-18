@@ -150,13 +150,50 @@
   /* Depoimentos: "Ler completo" só quando o texto foi cortado; com movimento, viram uma esteira contínua */
   document.querySelectorAll(".depoimentos").forEach((sec) => {
     const est = sec.querySelector(".depo-esteira"), faixa = sec.querySelector(".depo-faixa");
+    const setas = [...sec.querySelectorAll(".depo-seta")];
+    const passo = () => (faixa.firstElementChild?.offsetWidth || 360) + 22;
     if (movimento && est && faixa) {
       const orig = [...faixa.children];
       orig.forEach((li) => { const c = li.cloneNode(true); c.setAttribute("aria-hidden", "true"); c.querySelectorAll("button,a").forEach((b) => (b.tabIndex = -1)); faixa.appendChild(c); });
       faixa.removeAttribute("tabindex"); est.classList.add("anda");
-      est.style.setProperty("--dur", orig.length * 7 + "s");
-      let solta;
-      est.addEventListener("touchstart", () => { est.classList.add("parada"); clearTimeout(solta); solta = setTimeout(() => est.classList.remove("parada"), 5000); }, { passive: true });
+      /* posição controlada aqui: anda sozinha devagar, para com o mouse em cima, e aceita arrastar e setas */
+      let x = 0, alvo = null, volta = 0, emCima = false, arr = null, moveu = false, ult = performance.now();
+      const VEL = 32, meio = () => faixa.scrollWidth / 2;
+      const quadro = (t) => {
+        const dt = Math.min(.05, (t - ult) / 1000); ult = t;
+        if (!arr) {
+          if (alvo !== null) { x += (alvo - x) * Math.min(1, dt * 9); if (Math.abs(alvo - x) < .5) { x = alvo; alvo = null; volta = t + 3500; } }
+          else if (!emCima && t > volta && !est.classList.contains("parada") && !document.hidden) x -= VEL * dt;
+        }
+        const m = meio();
+        if (m > 0) { while (x <= -m) { x += m; if (alvo !== null) alvo += m; if (arr) arr.x0 += m; } while (x > 0) { x -= m; if (alvo !== null) alvo -= m; if (arr) arr.x0 -= m; } }
+        faixa.style.transform = `translate3d(${x}px,0,0)`;
+        requestAnimationFrame(quadro);
+      };
+      requestAnimationFrame(quadro);
+      est.addEventListener("mouseenter", () => { emCima = true; });
+      est.addEventListener("mouseleave", () => { emCima = false; });
+      est.addEventListener("dragstart", (e) => e.preventDefault());
+      est.addEventListener("pointerdown", (e) => {
+        if (e.button > 0 || e.target.closest(".ler")) return;
+        arr = { id: e.pointerId, x0: x, ini: e.clientX, ux: e.clientX, ut: e.timeStamp, v: 0 }; moveu = false; alvo = null;
+      });
+      est.addEventListener("pointermove", (e) => {
+        if (!arr || e.pointerId !== arr.id) return;
+        const dx = e.clientX - arr.ini;
+        if (!moveu && Math.abs(dx) > 6) { moveu = true; est.classList.add("arrastando"); try { est.setPointerCapture(e.pointerId); } catch (_) {} }
+        if (moveu) { const dt = Math.max(1, e.timeStamp - arr.ut); arr.v = (e.clientX - arr.ux) / dt; arr.ux = e.clientX; arr.ut = e.timeStamp; x = arr.x0 + dx; }
+      });
+      const solta = (e) => {
+        if (!arr || e.pointerId !== arr.id) return;
+        if (moveu) { alvo = x + Math.max(-1.5, Math.min(1.5, arr.v)) * 260; volta = performance.now() + 3500; }
+        arr = null; est.classList.remove("arrastando");
+      };
+      est.addEventListener("pointerup", solta); est.addEventListener("pointercancel", solta);
+      est.addEventListener("click", (e) => { if (moveu) { e.preventDefault(); e.stopPropagation(); moveu = false; } }, true);
+      setas.forEach((b) => b.addEventListener("click", () => { alvo = (alvo ?? x) - Number(b.dataset.dir) * passo(); }));
+    } else if (est) {
+      setas.forEach((b) => b.addEventListener("click", () => est.scrollBy({ left: Number(b.dataset.dir) * passo(), behavior: "smooth" })));
     }
     const confere = () => sec.querySelectorAll(".depo").forEach((d) => {
       const p = d.querySelector("blockquote p"), b = d.querySelector(".ler");
