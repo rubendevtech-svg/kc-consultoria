@@ -127,9 +127,10 @@ p { margin: 0 0 1em; text-wrap: pretty; }
 .slide .botao { margin-top: 30px; }
 .trocou .slide.ativo .anima { animation: sobe .9s var(--mov) both; animation-delay: calc(var(--d, 0) * 110ms + 250ms); }
 @keyframes sobe { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
-.parceria { position: absolute; z-index: 2; right: var(--lado); bottom: clamp(150px, 21vh, 210px); display: flex; align-items: center; gap: 18px; padding: 12px 18px; border-radius: 12px; background: rgba(255,255,255,.94); }
-.parceria small { font: 600 10.5px/1.2 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--tinta-3); }
-.parceria img { height: 26px; width: auto; flex-shrink: 0; }
+.parceria { position: absolute; z-index: 2; right: var(--lado); bottom: clamp(150px, 21vh, 210px); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.parceria small { font: 600 10.5px/1.2 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.75); text-shadow: 0 1px 8px rgba(0,0,0,.4); }
+.parceria-logos { display: flex; align-items: center; gap: 20px; }
+.parceria img { height: 24px; width: auto; flex-shrink: 0; filter: drop-shadow(0 1px 6px rgba(0,0,0,.35)); }
 .parceria .moveon { height: 30px; }
 .abas { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; padding-bottom: clamp(22px, 4vh, 40px); }
 .abas .miolo { width: min(100% - 2 * var(--lado), 1320px); display: flex; align-items: flex-end; gap: 24px; }
@@ -153,10 +154,11 @@ p { margin: 0 0 1em; text-wrap: pretty; }
   .aba { font-size: 0; padding-top: 12px; }
   .abas-setas button { width: 42px; height: 42px; }
   .abas-setas { margin-right: 66px; }
-  .parceria { right: var(--lado); left: var(--lado); bottom: 124px; padding: 9px 13px; gap: 12px; justify-content: space-between; }
-  .parceria small { font-size: 9.5px; max-width: 15ch; }
+  .parceria { bottom: 128px; gap: 8px; }
+  .parceria small { font-size: 9.5px; }
+  .parceria-logos { gap: 14px; }
   .slide:has(.parceria) .slide-texto { bottom: 196px; }
-  .parceria img { height: 20px; } .parceria .moveon { height: 23px; }
+  .parceria img { height: 17px; } .parceria .moveon { height: 22px; }
 }
 
 /* ——— Sobre nós: abertura + três frentes navegáveis ——— */
@@ -423,3 +425,6 @@ p { margin: 0 0 1em; text-wrap: pretty; }
 .movimento .frentes--fixa .frente-painel.revelar { opacity: 1; transform: none; }
 .movimento .frentes:not(.frentes--fixa) .frente-painel .frente-foto { clip-path: inset(0 0 100% 0); transition: clip-path 1s var(--mov) .1s; }
 .movimento .frentes:not(.frentes--fixa) .frente-painel.visto .frente-foto { clip-path: inset(0); }
+
+.setores-seu { display: block; width: fit-content; margin-top: 12px; font-weight: 600; color: #fff; text-decoration: underline; text-decoration-color: rgba(255,255,255,.35); text-underline-offset: 4px; text-decoration-thickness: 1px; transition: text-decoration-color .25s; }
+.setores-seu:hover, .setores-seu:focus-visible { text-decoration-color: #fff; }
