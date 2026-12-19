@@ -397,6 +397,8 @@ p { margin: 0 0 1em; text-wrap: pretty; }
 .corpo h3 { font-size: 22px; color: var(--azul); margin: 1.5em 0 .5em; }
 .corpo img { margin: 1.6em auto; border-radius: 10px; border: 1px solid var(--cinza-linha); height: auto; }
 .corpo a { color: var(--azul); }
+.corpo a.botao { color: #fff; text-decoration: none; }
+.corpo a.botao:hover { color: #fff; }
 .corpo ul, .corpo ol { padding-left: 1.3em; }
 .corpo blockquote { margin: 1.6em 0; padding: 4px 0 4px 22px; border-left: 3px solid var(--azul); color: var(--tinta-2); }
 .post-cta { margin-top: 56px; padding: 30px 32px; border-radius: var(--raio); background: var(--cinza-bloco); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; }
